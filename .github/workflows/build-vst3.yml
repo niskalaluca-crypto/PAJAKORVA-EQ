@@ -68,4 +68,4 @@ jobs:
           path: ${{ steps.locate-vst3.outputs.bundle }}
           if-no-files-found: error
           compression-level: 0
-
+          retention-days: 30
