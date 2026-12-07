@@ -3,6 +3,8 @@ name: Build PAJAKORVA EQ (Windows)
 
 'on':
   push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -15,10 +17,10 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Check out repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify original artwork
+      - name: Verify artwork
         shell: pwsh
         run: |
           $assets = @(
@@ -26,45 +28,34 @@ jobs:
             "plugin-background.jpg",
             "plugin-logo.jpg"
           )
-
           foreach ($asset in $assets) {
-            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) {
-              throw "Required image asset is missing: $asset"
+            if (!(Test-Path $asset -PathType Leaf)) {
+              throw "Missing asset: $asset"
             }
           }
 
       - name: Configure JUCE project
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 
-      - name: Build VST3 and Standalone Release targets
-        run: |
-          cmake --build build --config Release --target PAJAKORVA_EQ_VST3 PAJAKORVA_EQ_Standalone --parallel
+      - name: Build plugin
+        run: cmake --build build --config Release --target PAJAKORVA_EQ_VST3 PAJAKORVA_EQ_Standalone --parallel
 
-      - name: Verify VST3 bundle
-        id: locate-vst3
+      - name: Find VST3
+        id: locate
         shell: pwsh
         run: |
-          $bundle = Get-ChildItem -Path "build" -Directory -Filter "*.vst3" -Recurse |
-            Select-Object -First 1
+          $bundle = Get-ChildItem build -Directory -Filter "*.vst3" -Recurse | Select-Object -First 1
 
-          if ($null -eq $bundle) {
-            throw "The Windows VST3 bundle was not produced."
+          if (!$bundle) {
+            throw "VST3 bundle not found"
           }
 
-          $files = Get-ChildItem -LiteralPath $bundle.FullName -File -Recurse
-
-          if ($files.Count -eq 0) {
-            throw "The VST3 bundle is empty."
-          }
-
-          Write-Host "Verified VST3 bundle: $($bundle.FullName)"
           "bundle=$($bundle.FullName)" >> $env:GITHUB_OUTPUT
 
-      - name: Upload Windows VST3 bundle
+      - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: PAJAKORVA-EQ-Windows-VST3
-          path: ${{ steps.locate-vst3.outputs.bundle }}
+          path: ${{ steps.locate.outputs.bundle }}
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
