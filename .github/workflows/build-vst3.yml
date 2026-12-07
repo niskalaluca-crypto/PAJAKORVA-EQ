@@ -1,0 +1,71 @@
+name: Build PAJAKORVA EQ (Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 VST3 and Standalone
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify original artwork
+        shell: pwsh
+        run: |
+          $assets = @(
+            "knob.jpg",
+            "plugin-background.jpg",
+            "plugin-logo.jpg"
+          )
+
+          foreach ($asset in $assets) {
+            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) {
+              throw "Required image asset is missing: $asset"
+            }
+          }
+
+      - name: Configure JUCE project
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build VST3 and Standalone Release targets
+        run: >
+          cmake --build build
+          --config Release
+          --target PAJAKORVA_EQ_VST3 PAJAKORVA_EQ_Standalone
+          --parallel
+
+      - name: Verify VST3 bundle
+        id: locate-vst3
+        shell: pwsh
+        run: |
+          $bundle = Get-ChildItem -Path "build" -Directory -Filter "*.vst3" -Recurse |
+            Select-Object -First 1
+
+          if ($null -eq $bundle) {
+            throw "The Windows VST3 bundle was not produced."
+          }
+
+          $files = Get-ChildItem -LiteralPath $bundle.FullName -File -Recurse
+          if ($files.Count -eq 0) {
+            throw "The VST3 bundle is empty."
+          }
+
+          Write-Host "Verified VST3 bundle: $($bundle.FullName)"
+          "bundle=$($bundle.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows VST3 bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: PAJAKORVA-EQ-Windows-VST3
+          path: ${{ steps.locate-vst3.outputs.bundle }}
+          if-no-files-found: error
+          compression-level: 0
+
