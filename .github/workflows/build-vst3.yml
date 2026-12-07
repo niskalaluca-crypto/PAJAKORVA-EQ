@@ -1,6 +1,7 @@
+
 name: Build PAJAKORVA EQ (Windows)
 
-on:
+'on':
   push:
   workflow_dispatch:
 
@@ -36,11 +37,8 @@ jobs:
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 
       - name: Build VST3 and Standalone Release targets
-        run: >
-          cmake --build build
-          --config Release
-          --target PAJAKORVA_EQ_VST3 PAJAKORVA_EQ_Standalone
-          --parallel
+        run: |
+          cmake --build build --config Release --target PAJAKORVA_EQ_VST3 PAJAKORVA_EQ_Standalone --parallel
 
       - name: Verify VST3 bundle
         id: locate-vst3
@@ -54,6 +52,7 @@ jobs:
           }
 
           $files = Get-ChildItem -LiteralPath $bundle.FullName -File -Recurse
+
           if ($files.Count -eq 0) {
             throw "The VST3 bundle is empty."
           }
